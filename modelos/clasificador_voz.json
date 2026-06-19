@@ -1,0 +1,74 @@
+{
+  "fecha": "2026-06-19",
+  "modelo_base": "facebook/hubert-base-ls960",
+  "dataset": "dataset_final",
+  "embeddings": "embeddings.npz",
+  "emociones": [
+    "neutral",
+    "joy",
+    "sadness",
+    "anger",
+    "fear",
+    "disgust",
+    "surprise"
+  ],
+  "split_por_actor": {
+    "train": [
+      "Actor_02",
+      "Actor_03",
+      "Actor_04",
+      "Actor_05",
+      "Actor_07",
+      "Actor_08",
+      "Actor_09",
+      "Actor_11",
+      "Actor_14",
+      "Actor_16",
+      "Actor_17",
+      "Actor_18",
+      "Actor_20",
+      "Actor_21",
+      "Actor_22",
+      "Actor_23"
+    ],
+    "val": [
+      "Actor_06",
+      "Actor_10",
+      "Actor_13",
+      "Actor_19"
+    ],
+    "test": [
+      "Actor_01",
+      "Actor_12",
+      "Actor_15",
+      "Actor_24"
+    ]
+  },
+  "hiperparametros": {
+    "seed": 42,
+    "epochs": 80,
+    "batch_size": 32,
+    "learning_rate": 0.001,
+    "weight_decay": 0.0001,
+    "hidden_dim": 256,
+    "dropout": 0.3,
+    "embedding_dim": 768
+  },
+  "metricas": {
+    "val_f1_macro": 0.6747,
+    "mejor_epoca": 22,
+    "test": {
+      "accuracy": 0.6798,
+      "f1_macro": 0.6777,
+      "f1_por_clase": {
+        "neutral": 0.8,
+        "joy": 0.6567,
+        "sadness": 0.4571,
+        "anger": 0.7879,
+        "fear": 0.6957,
+        "disgust": 0.7213,
+        "surprise": 0.625
+      }
+    }
+  }
+}
