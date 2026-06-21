@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from .src import config
+from . import config
 
 
 def _rms_por_frame(data, frame_length, hop_length):

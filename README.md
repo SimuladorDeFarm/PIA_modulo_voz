@@ -38,7 +38,7 @@ pip install -r requirements.txt
 
 ## Uso
 
-Hay **dos puntos de entrada separados** (entrenar e inferir no se mezclan):
+Hay **dos puntos de entrada separados** (el pipeline y la inferencia no se mezclan):
 
 ### 1. Probar el modelo con un audio (inferencia) — lo más común
 
@@ -64,14 +64,55 @@ Opciones: `--cpu` (forzar CPU), `--checkpoint RUTA` (usar otro modelo).
 > (como los de `dataset_final/`). El soporte para audios crudos (resampleo y
 > normalización al vuelo) es un módulo pendiente.
 
-### 2. Re-entrenar el modelo
+### 2. Pipeline de entrenamiento (`main.py`) — selector de pasos
 
-```bash
-python main.py
+`main.py` funciona como las celdas de un notebook de Colab, pero por
+parámetros: eliges con pinzas qué paso ejecutar, o corres todo de una. **Los
+pasos siempre se ejecutan en el orden correcto**, sin importar el orden en que
+pases los flags:
+
+```
+trim → fusión → embeddings → entrenar → test
 ```
 
-Entrena la red clasificadora sobre los embeddings cacheados, evalúa en el set
-de prueba y guarda el mejor modelo en `modelos/clasificador_voz.pt`.
+Cada paso carga por su cuenta lo que necesita (su dataset de entrada, HuBERT,
+los embeddings cacheados, el split por actor…), así que eso no necesita un flag
+aparte.
+
+**Primera vez (correr todo el pipeline):**
+
+```bash
+python main.py --full        # o -a
+```
+
+**Elegir pasos sueltos** (cada flag tiene forma larga y corta):
+
+| Flag | Corto | Qué hace |
+|---|---|---|
+| `--trim` | `-s` | Recorta silencio inicio/fin (`dataset_rms` → `dataset_trim/`) |
+| `--fusion` | `-f` | Fusiona etiquetas a 7 clases, calmado→neutral (`dataset_trim` → `dataset_final/`) |
+| `--hubert` | `-H` | Carga y verifica HuBERT congelado (chequeo de sanidad) |
+| `--embeddings` | `-e` | Extrae embeddings con HuBERT (`dataset_final` → `embeddings/embeddings.npz`) |
+| `--train` | `-r` | Entrena la cabeza clasificadora y guarda el mejor checkpoint |
+| `--test` | `-t` | Evalúa el checkpoint guardado en el split de prueba (métricas) |
+| `--full` | `-a` | Atajo: trim + fusión + embeddings + entrenar + test |
+| `--forzar` | `-z` | Recalcula los embeddings aunque ya estén en caché |
+| `--help` | `-h` | Muestra la ayuda con la lista de pasos |
+
+Ejemplos:
+
+```bash
+python main.py -e -r          # solo extraer embeddings y entrenar
+python main.py --test         # solo medir el rendimiento del modelo
+python main.py -e -z          # re-extraer embeddings forzando el recálculo
+python main.py                # sin flags: muestra la ayuda (lista de pasos)
+```
+
+El paso `--train` entrena sobre los embeddings cacheados, evalúa en validación y
+guarda el mejor modelo en `modelos/clasificador_voz.pt`. El paso `--test` mide
+ese modelo en el split de prueba e imprime accuracy, F1 macro, F1 por clase y la
+matriz de confusión, dejando además las métricas en
+`modelos/clasificador_voz_metricas_test.json`.
 
 ---
 
@@ -103,7 +144,7 @@ Lectura: el modelo cree con un **65.3 %** de confianza que la voz expresa
 ## Estructura del proyecto
 
 ```
-main.py              Entrenar la cabeza clasificadora
+main.py              Selector de pasos del pipeline (trim/fusión/embeddings/train/test)
 predecir.py          Inferencia: predecir emoción de un audio
 requirements.txt     Dependencias
 src/
@@ -115,7 +156,7 @@ src/
   datos.py           Carga de embeddings y split por actor (en memoria)
   clasificador.py    La red clasificadora (densa + dropout → 7 clases)
   metricas.py        Accuracy, F1 por clase, F1 macro, matriz de confusión
-  entrenamiento.py   Loop de entrenamiento y evaluación
+  entrenamiento.py   Loop de entrenamiento y evaluación en test
   inferencia.py      Lógica de predicción reutilizable
 modelos/             Modelo entrenado (.pt) + metadata (.json)
 ```

@@ -1,0 +1,108 @@
+{
+  "fecha": "2026-06-21",
+  "checkpoint": "clasificador_voz.pt",
+  "split": "test",
+  "actores_test": [
+    "Actor_01",
+    "Actor_12",
+    "Actor_15",
+    "Actor_24"
+  ],
+  "emociones": [
+    "neutral",
+    "joy",
+    "sadness",
+    "anger",
+    "fear",
+    "disgust",
+    "surprise"
+  ],
+  "metricas": {
+    "loss": 0.8998,
+    "accuracy": 0.6798,
+    "f1_macro": 0.6777,
+    "f1_por_clase": {
+      "neutral": 0.8,
+      "joy": 0.6567,
+      "sadness": 0.4571,
+      "anger": 0.7879,
+      "fear": 0.6957,
+      "disgust": 0.7213,
+      "surprise": 0.625
+    },
+    "matriz_confusion": [
+      [
+        30,
+        0,
+        5,
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        2,
+        22,
+        5,
+        0,
+        2,
+        1,
+        0
+      ],
+      [
+        5,
+        5,
+        16,
+        1,
+        3,
+        2,
+        0
+      ],
+      [
+        0,
+        2,
+        0,
+        26,
+        1,
+        3,
+        0
+      ],
+      [
+        1,
+        2,
+        1,
+        3,
+        24,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        7,
+        1,
+        1,
+        22,
+        0
+      ],
+      [
+        0,
+        4,
+        4,
+        3,
+        5,
+        1,
+        15
+      ]
+    ],
+    "soporte": {
+      "neutral": 36,
+      "joy": 32,
+      "sadness": 32,
+      "anger": 32,
+      "fear": 32,
+      "disgust": 32,
+      "surprise": 32
+    }
+  }
+}

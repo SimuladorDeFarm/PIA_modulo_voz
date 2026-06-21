@@ -20,7 +20,7 @@ from torch.utils.data import DataLoader, TensorDataset
 from . import config
 from .clasificador import CabezaEmocion
 from .datos import preparar_splits
-from .metricas import accuracy, f1_macro, f1_por_clase, reporte
+from .metricas import accuracy, f1_macro, f1_por_clase, matriz_confusion, reporte
 
 
 def fijar_semilla(seed=None):
@@ -104,6 +104,87 @@ def entrenar(ruta_embeddings=None, salida_checkpoint=None):
 
     _evaluar_test(modelo, datos, Xte, yte, criterio, dispositivo, salida_checkpoint)
     return salida_checkpoint
+
+
+def evaluar_test(ruta_embeddings=None, ruta_checkpoint=None):
+    """Mide el rendimiento de un modelo YA entrenado sobre el split de prueba.
+
+    No reentrena: carga la cabeza clasificadora desde el checkpoint guardado y la
+    evalúa sobre el split de test (reconstruido con la misma semilla, así que es
+    el mismo test que nunca vio el modelo durante el entrenamiento). Imprime las
+    métricas clave (accuracy, F1 macro, F1 por clase y matriz de confusión) y las
+    deja en un JSON para que queden trazables.
+    """
+    fijar_semilla()
+    dispositivo = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    ruta_checkpoint = ruta_checkpoint or config.CHECKPOINT_FILE
+
+    if not ruta_checkpoint.exists():
+        raise FileNotFoundError(
+            f"No existe el checkpoint: {ruta_checkpoint}. "
+            "Entrena el modelo antes de evaluarlo (python main.py).")
+
+    # weights_only=False: es nuestro propio checkpoint y guarda metadatos además
+    # de los pesos (mismo criterio que en _evaluar_test).
+    estado = torch.load(ruta_checkpoint, map_location=dispositivo, weights_only=False)
+    modelo = CabezaEmocion(
+        dim_entrada=estado["embedding_dim"],
+        dim_oculta=estado["hidden_dim"],
+        num_clases=len(estado["emociones"]),
+        dropout=estado["dropout"],
+    ).to(dispositivo)
+    modelo.load_state_dict(estado["model_state"])
+
+    datos = preparar_splits(ruta_embeddings)
+    Xte, yte = _tensores(datos["test"])
+    criterio = nn.CrossEntropyLoss()
+
+    print("=== EVALUACIÓN EN TEST (modelo guardado) ===")
+    print(f"Dispositivo : {dispositivo}")
+    print(f"Checkpoint  : {ruta_checkpoint}")
+    print(f"Mejor época : {estado.get('epoca', '?')} "
+          f"(val F1 macro {estado.get('val_f1_macro', float('nan')):.3f})")
+    actores_test = [str(a) for a in datos["actores"]["test"]]
+    print(f"Test  : {len(yte):4d} clips | actores: {actores_test}\n")
+
+    test_loss, test_acc, test_f1, pred = evaluar(modelo, Xte, yte, criterio, dispositivo)
+    print(f"Test loss     : {test_loss:.4f}")
+    print(f"Test accuracy : {test_acc:.3f}")
+    print(f"Test F1 macro : {test_f1:.3f}\n")
+    reporte(yte.numpy(), pred, config.EMOCIONES_7)
+
+    metricas_test = {
+        "loss": round(test_loss, 4),
+        "accuracy": round(test_acc, 4),
+        "f1_macro": round(test_f1, 4),
+        "f1_por_clase": {
+            emocion: round(float(v), 4) for emocion, v in
+            zip(config.EMOCIONES_7,
+                f1_por_clase(yte.numpy(), pred, config.NUM_CLASSES))
+        },
+        "matriz_confusion": matriz_confusion(
+            yte.numpy(), pred, config.NUM_CLASSES).tolist(),
+        "soporte": {
+            emocion: int(np.sum(yte.numpy() == i))
+            for i, emocion in enumerate(config.EMOCIONES_7)
+        },
+    }
+
+    reporte_json = {
+        "fecha": date.today().isoformat(),
+        "checkpoint": str(ruta_checkpoint.name),
+        "split": "test",
+        "actores_test": actores_test,
+        "emociones": config.EMOCIONES_7,
+        "metricas": metricas_test,
+    }
+    ruta_reporte = ruta_checkpoint.with_name(
+        ruta_checkpoint.stem + "_metricas_test.json")
+    with open(ruta_reporte, "w") as f:
+        json.dump(reporte_json, f, indent=2, ensure_ascii=False)
+    print(f"\n✅ Métricas de test guardadas: {ruta_reporte}")
+
+    return metricas_test
 
 
 def _guardar_checkpoint(modelo, datos, val_f1, epoca, ruta):
